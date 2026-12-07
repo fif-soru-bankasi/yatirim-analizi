@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yatırım Analizi Çalışma</title>
+<style>
+:root{
+  --bg:#f6f5f1; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e3e1da;
+  --accent:#1f5f8b; --accent-soft:#e6eff6; --ok:#2e7d4f; --ok-soft:#e5f3ea;
+  --bad:#b3412e; --bad-soft:#f8e7e3; --hl:#fff3c4;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#151515; --card:#1f1f1e; --ink:#ecebe6; --muted:#a09f99; --line:#33322f;
+    --accent:#6fb0de; --accent-soft:#1d2d3a; --ok:#6cc48e; --ok-soft:#1b2d22;
+    --bad:#e98a77; --bad-soft:#3a201b; --hl:#4a3f12;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header h1{font-size:20px;margin:0}
+header .meta{color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.qtext{font-size:17px}
+.num{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}
+.part{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.part label{display:block;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:200px;font-variant-numeric:tabular-nums}
+.unit{color:var(--muted)}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){button.primary{color:#0d1a24}}
+button:disabled{opacity:.45;cursor:default}
+.fb{margin-top:8px;padding:8px 12px;border-radius:8px;font-size:15px;display:none}
+.fb.ok{display:block;background:var(--ok-soft);color:var(--ok)}
+.fb.bad{display:block;background:var(--bad-soft);color:var(--bad)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.score{color:var(--muted);font-size:14px}
+#solution{display:none}
+.steps-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.dots{display:flex;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);transition:background .3s}
+.dot.on{background:var(--accent)}
+.step{display:none;padding:14px 16px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;margin-bottom:10px;animation:in .45s ease}
+.step.shown{display:block}
+.step h3{margin:0 0 6px;font-size:15px;color:var(--accent)}
+.formula{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:18px;margin:6px 0;overflow-x:auto;white-space:nowrap}
+.hl{background:var(--hl);border-radius:4px;padding:0 3px}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+svg text{fill:var(--muted);font-size:11px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:4px;flex-wrap:wrap}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Yatırım Analizi · Faiz Hesapları</h1>
+    <span class="meta">Örnek çalışma sorusu · <span id="score" class="score">Bu oturumda 0 / 0 doğru</span></span>
+  </header>
+
+  <div class="card">
+    <div class="qtext" id="qtext"></div>
+
+    <div class="part">
+      <label for="ansK">a) Efektif yıllık faiz oranı (k) yüzde kaçtır?</label>
+      <div class="row">
+        <input type="text" id="ansK" inputmode="decimal" placeholder="örnek: 21,55">
+        <span class="unit">%</span>
+      </div>
+      <div class="fb" id="fbK"></div>
+    </div>
+
+    <div class="part">
+      <label for="ansF">b) Vade sonunda birikecek tutar ne kadardır?</label>
+      <div class="row">
+        <input type="text" id="ansF" inputmode="decimal" placeholder="örnek: 145.320,50">
+        <span class="unit">₺</span>
+      </div>
+      <div class="fb" id="fbF"></div>
+    </div>
+
+    <div class="toolbar">
+      <button class="primary" id="btnCheck">Kontrol et</button>
+      <button id="btnSolve">Çözümü göster</button>
+      <button id="btnNew">Yeni sayılarla tekrar</button>
+    </div>
+  </div>
+
+  <div class="card" id="solution">
+    <div class="steps-head">
+      <strong>Adım adım çözüm</strong>
+      <div class="dots" id="dots"></div>
+      <div class="row">
+        <button id="btnPrev">‹ Geri</button>
+        <button id="btnNext" class="primary">İleri ›</button>
+        <button id="btnPlay">▶ Oynat</button>
+      </div>
+    </div>
+    <div id="steps"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const fmt = (x,d=2)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+  const pct = x=>fmt(x*100,2);
+  const pick = a=>a[Math.floor(Math.random()*a.length)];
+  const parse = s=>{
+    if(!s) return NaN;
+    s = s.replace(/\s|₺|%/g,'');
+    if(s.includes(',')) s = s.replace(/\./g,'').replace(',', '.');
+    else if((s.match(/\./g)||[]).length>1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g,'');
+    return parseFloat(s);
+  };
+  const M = [{m:2,t:'altı ayda bir'},{m:4,t:'üç ayda bir'},{m:12,t:'ayda bir'}];
+  let q, cur=0, timer=null, tries=0, correct=0;
+
+  function newQ(){
+    const P = 10000 + 5000*Math.floor(Math.random()*19);
+    const i = pick([12,18,20,24,30,36,40,48])/100;
+    const mm = pick(M);
+    const n = pick([1,2,3]);
+    const r = i/mm.m, N = mm.m*n;
+    const k = Math.pow(1+r,mm.m)-1;
+    const F = P*Math.pow(1+r,N);
+    q = {P,i,m:mm.m,mt:mm.t,n,r,N,k,F};
+    document.getElementById('qtext').innerHTML =
+      `Bir yatırımcı <span class="num">${fmt(P,0)} ₺</span> tutarındaki birikimini yıllık nominal <span class="num">%${fmt(i*100,0)}</span> faizle, faizin <span class="num">${mm.t}</span> anaparaya eklendiği bir hesaba <span class="num">${n} yıl</span> süreyle yatırıyor.`;
+    ['ansK','ansF'].forEach(id=>document.getElementById(id).value='');
+    ['fbK','fbF'].forEach(id=>{const e=document.getElementById(id);e.className='fb';e.textContent='';});
+    document.getElementById('solution').style.display='none';
+    stop(); buildSteps();
+  }
+
+  function diagK(v){
+    const kp=q.k*100;
+    if(Math.abs(v-kp)<=0.05) return [true,'Doğru. Efektif faiz nominal faizden yüksek, çünkü faiz yıl içinde de faiz kazanıyor.'];
+    if(Math.abs(v-q.i*100)<=0.05) return [false,'Nominal faizi doğrudan yazdınız. Yıl içinde '+q.m+' kez faizlendirmenin etkisini eklemeniz gerekiyor.'];
+    if(Math.abs(v-q.r*100)<=0.05) return [false,'Bu dönem faizi (i / m). Efektif faiz için bunu '+q.m+' dönem boyunca bileşik olarak büyütmelisiniz.'];
+    return [false,'Doğru değil. İpucu: k = (1 + i / m)<sup>m</sup> − 1'];
+  }
+  function diagF(v){
+    const near=(a,b)=>Math.abs(a-b)<=Math.max(1,b*0.002);
+    if(near(v,q.F)) return [true,'Doğru.'];
+    if(near(v,q.P*Math.pow(1+q.i,q.n))) return [false,'Nominal faizle yıllık bileşik hesap yaptınız. Faiz yılda '+q.m+' kez ekleniyor.'];
+    if(near(v,q.P*(1+q.i*q.n))) return [false,'Basit faiz hesabı yaptınız. Faiz anaparaya ekleniyor, yani bileşik faiz kullanmalısınız.'];
+    if(near(v,q.P*Math.pow(1+q.r,q.n))) return [false,'Üs olarak yıl sayısını kullandınız. Toplam dönem sayısı m × n = '+q.N+' olmalı.'];
+    if(q.n>1 && near(v,q.P*Math.pow(1+q.r,q.m))) return [false,'Yalnız bir yılı hesapladınız. Vade '+q.n+' yıl.'];
+    return [false,'Doğru değil. İpucu: Gelecek değer = P × (1 + i / m)<sup>m × n</sup>'];
+  }
+
+  function check(){
+    const vk=parse(document.getElementById('ansK').value), vf=parse(document.getElementById('ansF').value);
+    let any=false, allok=true;
+    [[vk,'fbK',diagK],[vf,'fbF',diagF]].forEach(([v,id,f])=>{
+      const e=document.getElementById(id);
+      if(isNaN(v)){e.className='fb';allok=false;return;}
+      any=true; const [ok,msg]=f(v);
+      e.className='fb '+(ok?'ok':'bad'); e.innerHTML=(ok?'✓ ':'✗ ')+msg;
+      if(!ok) allok=false;
+    });
+    if(any){tries++; if(allok) correct++;
+      document.getElementById('score').textContent=`Bu oturumda ${correct} / ${tries} doğru`;}
+  }
+
+  function chart(){
+    const W=640,H=190,pad=34, N=q.N;
+    const vals=[], simp=[];
+    for(let t=0;t<=N;t++){vals.push(q.P*Math.pow(1+q.r,t)); simp.push(q.P*(1+q.r*t));}
+    const max=vals[N]*1.05, bw=(W-pad-10)/(N+1);
+    let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Dönemlere göre birikim">`;
+    vals.forEach((v,t)=>{
+      const h=(v/max)*(H-pad-10), x=pad+t*bw, y=H-pad-h;
+      const hs=(simp[t]/max)*(H-pad-10);
+      s+=`<rect x="${x+bw*0.12}" y="${y}" width="${bw*0.76}" height="${h}" rx="2" fill="var(--accent)" opacity="0.85"><animate attributeName="height" from="0" to="${h}" dur="0.5s" begin="${t*0.06}s" fill="freeze"/><animate attributeName="y" from="${H-pad}" to="${y}" dur="0.5s" begin="${t*0.06}s" fill="freeze"/></rect>`;
+      s+=`<rect x="${x+bw*0.12}" y="${H-pad-hs-1}" width="${bw*0.76}" height="2" fill="var(--bad)"/>`;
+      if(N<=12 || t%Math.ceil(N/12)===0 || t===N) s+=`<text x="${x+bw/2}" y="${H-pad+14}" text-anchor="middle">${t}</text>`;
+    });
+    s+=`<text x="${pad}" y="12">₺</text><text x="${W-10}" y="${H-4}" text-anchor="end">dönem</text></svg>`;
+    s+=`<div class="legend"><span><span class="sw" style="background:var(--accent)"></span>Bileşik faizle birikim</span><span><span class="sw" style="background:var(--bad)"></span>Basit faizle olsaydı</span></div>`;
+    return s;
+  }
+
+  function buildSteps(){
+    const S = [
+      ['1. Verilenler',
+       `Anapara P = <b>${fmt(q.P,0)} ₺</b>, nominal faiz i = <b>%${fmt(q.i*100,0)}</b>, yılda faizlendirme sayısı m = <b>${q.m}</b> (${q.mt}), vade n = <b>${q.n} yıl</b>.`],
+      ['2. Dönem faizi',
+       `Faiz her dönemde i / m oranında işler.<div class="formula">i / m = ${fmt(q.i,2)} / ${q.m} = <span class="hl">${fmt(q.r,4)}</span></div>Yani her dönemde birikim %${fmt(q.r*100,2)} büyür.`],
+      ['3. Efektif yıllık faiz',
+       `Bir yılda ${q.m} dönem var. Dönem faizi bileşik olarak ${q.m} kez işler:<div class="formula">k = (1 + ${fmt(q.r,4)})<sup>${q.m}</sup> − 1 = ${fmt(Math.pow(1+q.r,q.m),4)} − 1 = <span class="hl">%${pct(q.k)}</span></div>Efektif faiz, nominal faizden <b>${fmt((q.k-q.i)*100,2)} puan</b> yüksek.`],
+      ['4. Toplam dönem sayısı',
+       `<div class="formula">m × n = ${q.m} × ${q.n} = <span class="hl">${q.N} dönem</span></div>`],
+      ['5. Vade sonundaki tutar',
+       `<div class="formula">P × (1 + i / m)<sup>m × n</sup> = ${fmt(q.P,0)} × (${fmt(1+q.r,4)})<sup>${q.N}</sup> = <span class="hl">${fmt(q.F)} ₺</span></div>Sağlama: P × (1 + k)<sup>n</sup> = ${fmt(q.P,0)} × (${fmt(1+q.k,4)})<sup>${q.n}</sup> = ${fmt(q.P*Math.pow(1+q.k,q.n))} ₺ ✓`],
+      ['6. Birikim dönem dönem nasıl büyüdü?',
+       chart()+`<p>Basit faizle tutar ${fmt(q.P*(1+q.i*q.n))} ₺ olurdu. Faizin faiz kazanması size <b>${fmt(q.F-q.P*(1+q.i*q.n))} ₺</b> fazladan kazandırdı.</p>`]
+    ];
+    document.getElementById('steps').innerHTML = S.map(([h,b])=>`<div class="step"><h3>${h}</h3>${b}</div>`).join('');
+    document.getElementById('dots').innerHTML = S.map(()=>'<span class="dot"></span>').join('');
+    cur=0; render();
+  }
+  function render(){
+    const st=[...document.querySelectorAll('.step')], d=[...document.querySelectorAll('.dot')];
+    st.forEach((e,i)=>e.classList.toggle('shown',i<=cur));
+    d.forEach((e,i)=>e.classList.toggle('on',i<=cur));
+    document.getElementById('btnPrev').disabled = cur===0;
+    document.getElementById('btnNext').disabled = cur===st.length-1;
+    if(cur===st.length-1) stop();
+  }
+  function stop(){ if(timer){clearInterval(timer);timer=null;} document.getElementById('btnPlay').textContent='▶ Oynat'; }
+  function play(){
+    if(timer){stop();return;}
+    const n=document.querySelectorAll('.step').length;
+    if(cur>=n-1){cur=0;render();}
+    document.getElementById('btnPlay').textContent='❚❚ Durdur';
+    timer=setInterval(()=>{cur++;render();},2600);
+  }
+
+  document.getElementById('btnCheck').onclick=check;
+  document.getElementById('btnNew').onclick=newQ;
+  document.getElementById('btnSolve').onclick=()=>{const s=document.getElementById('solution');s.style.display='block';s.scrollIntoView({behavior:'smooth'});};
+  document.getElementById('btnNext').onclick=()=>{cur++;render();};
+  document.getElementById('btnPrev').onclick=()=>{stop();cur=Math.max(0,cur-1);render();};
+  document.getElementById('btnPlay').onclick=play;
+  ['ansK','ansF'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')check();}));
+  newQ();
+})();
+</script>
+</body>
+</html>
